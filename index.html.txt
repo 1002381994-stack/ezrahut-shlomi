@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>שלטון החוק – משחקים ונקודות באזרחות</title>
+  <!-- טעינת גופן עברי נקי וקריא -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+  <!-- טעינת Tailwind CSS לעיצוב מודרני ורספונסיבי -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Heebo', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              indigo: '#4f46e5',
+              violet: '#7c3aed',
+              amber: '#f59e0b',
+              emerald: '#10b981',
+              rose: '#f43f5e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* מניעת גלילה רוחבית והבטחת חוויית מגע נוחה בסמארטפון */
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      font-family: 'Heebo', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* אנימציית הופעה קפיצית ושמחה לכרטיסים */
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: translateY(14px) scale(0.95);
+      }
+      70% {
+        opacity: 1;
+        transform: translateY(-2px) scale(1.01);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes floatSlow {
+      0%, 100% {
+        transform: translateY(0px) rotate(0deg);
+      }
+      50% {
+        transform: translateY(-6px) rotate(3deg);
+      }
+    }
+
+    @keyframes confettiFall {
+      0% {
+        transform: translateY(-12vh) rotate(0deg) scale(0.9);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(95vh) rotate(540deg) scale(1.1);
+        opacity: 0;
+      }
+    }
+
+    .animate-pop {
+      animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .animate-float {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+
+    /* פס התקדמות חלק וצבעוני */
+    .progress-bar-fill {
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* שכבת קונפטי חגיגית ללא חסימת לחיצות */
+    #confettiLayer {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      overflow: hidden;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      top: -24px;
+      border-radius: 6px;
+      animation: confettiFall linear forwards;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-fuchsia-100 via-amber-50 to-cyan-100 min-h-screen text-slate-800 flex flex-col selection:bg-pink-200">
+  <!-- שכבת קונפטי חגיגית בעליית דרגה או סיום משחקון -->
+  <div id="confettiLayer" aria-hidden="true"></div>
+
+  <!-- סרגל עליון קבוע, צבעוני ונוח לנייד עם ניקוד, רצף, דרגה ומד התקדמות -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b-2 border-pink-200/80 shadow-sm">
+    <div class="max-w-xl mx-auto px-4 py-3">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <!-- כפתור חזרה לתפריט הראשי -->
+        <button
+          id="homeBtn"
+          type="button"
+          onclick="goToLobby()"
+          class="flex items-center gap-2 text-right rounded-2xl px-2.5 py-1.5 bg-gradient-to-r from-pink-50 to-amber-50 hover:from-pink-100 hover:to-amber-100 border border-pink-200/70 active:scale-95 transition min-h-[44px]"
+          title="חזרה לתפריט המשחקונים"
+        >
+          <span class="text-2xl leading-none animate-float" aria-hidden="true">🌈</span>
+          <div>
+            <div class="text-sm font-black bg-gradient-to-r from-fuchsia-600 via-pink-600 to-amber-600 bg-clip-text text-transparent leading-tight">
+              שלטון החוק • בכיף!
+            </div>
+            <div id="playerGreeting" class="text-xs font-bold text-slate-600 leading-tight">אזרח/ית שמח/ה</div>
+          </div>
+        </button>
+
+        <!-- מונה רצף + מונה נקודות שמח -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <div
+            id="streakPill"
+            class="flex items-center gap-1 bg-gradient-to-r from-rose-500 to-pink-500 text-white font-black px-2.5 py-1.5 rounded-2xl shadow-sm text-xs sm:text-sm"
+            title="רצף תשובות נכונות"
+          >
+            <span>🔥</span>
+            <span id="streakValue">0</span>
+          </div>
+
+          <div
+            class="flex items-center gap-1.5 bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-white font-black px-3.5 py-1.5 rounded-2xl shadow-md text-sm"
+            aria-label="סה״כ נקודות"
+          >
+            <span>✨</span>
+            <span id="scoreValue">0</span>
+            <span class="text-xs font-extrabold opacity-95">נק׳</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- שורת דרגה + מד התקדמות צבעוני -->
+      <div class="flex items-center justify-between text-xs font-extrabold text-slate-700 mb-1">
+        <span id="mobileRankLabel" class="text-fuchsia-700">דרגה: 🎉 מתחמם על החוק</span>
+        <span id="progressText" class="text-cyan-700">0/12 שאלות</span>
+      </div>
+      <div class="w-full h-3 bg-white border border-pink-200/70 rounded-full overflow-hidden p-0.5">
+        <div
+          id="progressBar"
+          class="progress-bar-fill h-full bg-gradient-to-r from-pink-500 via-amber-400 to-emerald-400 rounded-full"
+          style="width: 0%;"
+        ></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- אזור תוכן מרכזי -->
+  <main class="flex-1 max-w-xl w-full mx-auto px-4 py-5">
+    <!-- תיבת הודעות ידידותית ושמחה במקום alert/confirm -->
+    <div id="toastMessage" class="hidden mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 text-white text-sm font-bold shadow-lg flex items-center justify-between gap-2 animate-pop">
+      <span id="toastText"></span>
+      <button type="button" onclick="hideToast()" class="text-white/80 hover:text-white px-2 py-1 text-xs font-black min-h-[32px]">✕</button>
+    </div>
+
+    <!-- מסך פתיחה ולובי משחקונים -->
+    <section id="lobbyView" class="space-y-5 animate-pop">
+      <!-- כרטיס פתיחה צבעוני והזנת כינוי -->
+      <div class="bg-white/95 rounded-3xl p-5 shadow-lg border-2 border-pink-200/80 relative overflow-hidden">
+        <div class="absolute -left-8 -top-8 w-32 h-32 rounded-full bg-gradient-to-br from-amber-300/40 to-pink-300/40 pointer-events-none"></div>
+        <div class="absolute -right-8 -bottom-8 w-28 h-28 rounded-full bg-gradient-to-br from-cyan-300/35 to-emerald-300/35 pointer-events-none"></div>
+
+        <div class="relative z-10">
+          <div class="inline-flex items-center gap-1.5 bg-gradient-to-r from-pink-100 to-amber-100 text-fuchsia-800 border border-pink-200 text-xs font-black px-3 py-1 rounded-full mb-2.5">
+            <span>🎈</span>
+            <span>אזרחות ח׳–י״ב • משחקון נייד אנרגטי</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-black text-slate-900 leading-snug mb-2">
+            שלטון החוק – משחקים, נקודות וכיף! ⚖️✨
+          </h1>
+          <p class="text-sm sm:text-base text-slate-600 leading-relaxed mb-4">
+            בלי חפירות ובלי טפסים משעממים: משחקים קצרים על מקרים אמיתיים מהכיתה, מהרחוב ומהרשת – אוספים נקודות, בונים רצף אש וחוגגים בדרגות!
+          </p>
+
+          <!-- הזנת כינוי / שם פרטי (אופציונלי, נשמר מקומית) -->
+          <div class="bg-gradient-to-r from-amber-50 via-pink-50 to-cyan-50 border border-pink-200/80 rounded-2xl p-3.5">
+            <label for="nicknameInput" class="block text-xs font-black text-slate-700 mb-1.5">
+              איך קוראים לך? (אופציונלי – נשמר רק אצלך בנייד)
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="nicknameInput"
+                type="text"
+                maxlength="24"
+                placeholder="למשל: מאיה, עומר או סופר־צדק"
+                class="flex-1 rounded-2xl border-2 border-pink-200 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-fuchsia-500 min-h-[44px]"
+              />
+              <button
+                id="saveNameBtn"
+                type="button"
+                onclick="saveNickname()"
+                class="rounded-2xl bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-500 hover:brightness-105 active:scale-95 text-white text-sm font-black px-5 py-2.5 shadow-md transition min-h-[44px] shrink-0"
+              >
+                שמור שם 🎉
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- כרטיס "בוסט קליל לפני שמתחילים" -->
+      <div class="bg-gradient-to-r from-fuchsia-500 via-purple-500 to-cyan-500 text-white rounded-3xl p-4 shadow-md">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-black bg-white/25 px-3 py-1 rounded-full">⚡ 20 שניות של חימום</span>
+          <button
+            type="button"
+            onclick="toggleCheatSheet()"
+            id="cheatToggleBtn"
+            class="text-xs font-black bg-white text-fuchsia-700 hover:bg-amber-100 rounded-full px-3 py-1 min-h-[34px] transition active:scale-95"
+          >
+            הצג טיפים קלילים
+          </button>
+        </div>
+        <p class="text-xs sm:text-sm font-medium text-white/95 leading-relaxed">
+          הרעיון פשוט: <strong>אף אחד לא מעל החוק</strong>, בעלי סמכות פועלים לפי החוק, ויש הבדל בין חוק שנאכף בשטח לבין חוק הוגן ששומר על זכויות!
+        </p>
+        <div id="cheatSheetBox" class="hidden mt-3 pt-3 border-t border-white/25 space-y-2 text-xs text-white">
+          <div class="bg-white/15 rounded-2xl p-2.5 font-medium">
+            <strong class="font-black">🛠️ פורמלי:</strong> יש חוק ברור והוא נאכף בפועל (למשל משטרה ובתי משפט).
+          </div>
+          <div class="bg-white/15 rounded-2xl p-2.5 font-medium">
+            <strong class="font-black">💖 מהותי:</strong> החוק עצמו צודק, שוויוני ולא פוגע בזכויות אדם ואזרח.
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 המשחקונים הצבעוניים -->
+      <div class="space-y-3">
+        <h2 class="text-base font-black text-slate-800 px-1">בחר/י משחקון והתחל/י לחגוג נקודות: 🚀</h2>
+
+        <!-- משחקון 1 -->
+        <button
+          type="button"
+          onclick="startGame('aboveLaw')"
+          class="w-full text-right bg-white hover:bg-gradient-to-r hover:from-pink-50 hover:to-amber-50 active:scale-[0.98] border-2 border-pink-200 hover:border-pink-400 rounded-3xl p-4 shadow-md transition flex items-center justify-between gap-3 min-h-[86px]"
+        >
+          <div class="flex items-center gap-3.5">
+            <div class="w-13 h-13 w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-400 to-rose-500 text-white flex items-center justify-center text-2xl shadow-sm shrink-0">
+              🚦
+            </div>
+            <div>
+              <span class="font-black text-base text-slate-900">אף אחד לא מעל החוק – מה עושים?</span>
+              <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                4 סיטואציות מהחיים והרשת – בוחרים תגובה מנצחת וצוברים 25 נק׳ לשאלה.
+              </p>
+              <span id="status-aboveLaw" class="inline-block mt-1.5 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700">
+                מוכן למשחק! ✨
+              </span>
+            </div>
+          </div>
+          <span class="text-pink-500 text-2xl font-black shrink-0">←</span>
+        </button>
+
+        <!-- משחקון 2 -->
+        <button
+          type="button"
+          onclick="startGame('formalSubstantive')"
+          class="w-full text-right bg-white hover:bg-gradient-to-r hover:from-cyan-50 hover:to-indigo-50 active:scale-[0.98] border-2 border-cyan-200 hover:border-cyan-400 rounded-3xl p-4 shadow-md transition flex items-center justify-between gap-3 min-h-[86px]"
+        >
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-400 to-indigo-500 text-white flex items-center justify-center text-2xl shadow-sm shrink-0">
+              🎯
+            </div>
+            <div>
+              <span class="font-black text-base text-slate-900">פורמלי או מהותי?</span>
+              <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                4 אתגרים מהירים – מזהים מתי מדובר באכיפת חוק ומתי בהוגנות וזכויות.
+              </p>
+              <span id="status-formalSubstantive" class="inline-block mt-1.5 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
+                מוכן למשחק! ✨
+              </span>
+            </div>
+          </div>
+          <span class="text-cyan-500 text-2xl font-black shrink-0">←</span>
+        </button>
+
+        <!-- משחקון 3 -->
+        <button
+          type="button"
+          onclick="startGame('mythOrCombo')"
+          class="w-full text-right bg-white hover:bg-gradient-to-r hover:from-amber-50 hover:to-emerald-50 active:scale-[0.98] border-2 border-amber-200 hover:border-amber-400 rounded-3xl p-4 shadow-md transition flex items-center justify-between gap-3 min-h-[86px]"
+        >
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-emerald-500 text-white flex items-center justify-center text-2xl shadow-sm shrink-0">
+              ⚡
+            </div>
+            <div>
+              <span class="font-black text-base text-slate-900">חוק, מיתוס או קומבינה?</span>
+              <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                4 טענות בזק – מפריכים קומבינות ומיתוסים עם פידבק שמח ומהיר.
+              </p>
+              <span id="status-mythOrCombo" class="inline-block mt-1.5 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                מוכן למשחק! ✨
+              </span>
+            </div>
+          </div>
+          <span class="text-amber-500 text-2xl font-black shrink-0">←</span>
+        </button>
+      </div>
+
+      <!-- כפתור פתיחת כרטיס סיכום אם כבר צברו נקודות -->
+      <div id="openSummaryWrapper" class="hidden pt-1">
+        <button
+          type="button"
+          onclick="showSummaryView()"
+          class="w-full rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:brightness-105 active:scale-[0.98] text-white font-black py-3.5 px-4 shadow-lg transition min-h-[50px]"
+        >
+          🎊 פתח את כרטיס הניקוד החגיגי שלי!
+        </button>
+      </div>
+    </section>
+
+    <!-- מסך משחקון פעיל -->
+    <section id="gameView" class="hidden space-y-4 animate-pop">
+      <div class="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onclick="goToLobby()"
+          class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-slate-700 hover:text-fuchsia-700 bg-white border-2 border-pink-200 rounded-2xl px-3.5 py-2 min-h-[42px] active:scale-95 transition"
+        >
+          <span>→</span>
+          <span>כל המשחקונים</span>
+        </button>
+        <span id="gameBadgeLabel" class="text-xs font-black bg-gradient-to-r from-pink-100 to-amber-100 text-fuchsia-900 border border-pink-200 px-3 py-1.5 rounded-full">
+          שאלה 1 מתוך 4
+        </span>
+      </div>
+
+      <!-- כרטיס השאלה -->
+      <div class="bg-white/95 rounded-3xl p-5 shadow-lg border-2 border-pink-200/80 space-y-4">
+        <div id="questionTag" class="inline-block text-xs font-black px-3 py-1 rounded-full bg-gradient-to-r from-amber-200 to-pink-200 text-slate-900">
+          סיטואציה מהחיים
+        </div>
+
+        <h2 id="questionPrompt" class="text-lg sm:text-xl font-black text-slate-900 leading-snug">
+          טוען שאלה...
+        </h2>
+
+        <p id="questionContext" class="text-sm font-medium text-slate-600 leading-relaxed bg-gradient-to-r from-fuchsia-50/80 to-cyan-50/80 rounded-2xl p-3.5 border border-pink-100">
+          תיאור המקרה
+        </p>
+
+        <!-- אזור אפשרויות התשובה -->
+        <div id="optionsContainer" class="space-y-2.5 pt-1"></div>
+
+        <!-- אזור פידבק מיידי לאחר בחירה -->
+        <div id="feedbackBox" class="hidden rounded-2xl p-4 border-2 animate-pop space-y-3">
+          <div class="flex items-start gap-2.5">
+            <span id="feedbackIcon" class="text-2xl leading-none shrink-0 mt-0.5"></span>
+            <div class="space-y-1">
+              <div id="feedbackTitle" class="font-black text-base"></div>
+              <p id="feedbackExplanation" class="text-sm leading-relaxed"></p>
+            </div>
+          </div>
+
+          <button
+            id="nextQuestionBtn"
+            type="button"
+            onclick="handleNextStep()"
+            class="w-full rounded-2xl bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-500 hover:brightness-105 active:scale-[0.98] text-white font-black py-3.5 px-4 shadow-md transition min-h-[50px]"
+          >
+            לשאלה הבאה ←
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- מסך סיום חגיגי ושמח (ללא טופס יבש) -->
+    <section id="summaryView" class="hidden space-y-4 animate-pop">
+      <div class="bg-white/95 rounded-3xl p-6 shadow-xl border-2 border-pink-300 text-center space-y-4 relative overflow-hidden">
+        <div id="summaryEmoji" class="text-6xl animate-float">🎉</div>
+
+        <div class="space-y-1">
+          <div class="inline-block text-xs font-black bg-gradient-to-r from-pink-100 to-amber-100 text-fuchsia-800 px-3 py-1 rounded-full">
+            ✨ חגיגת שלטון החוק ✨
+          </div>
+          <h2 id="summaryTitle" class="text-2xl sm:text-3xl font-black text-slate-900">כל הכבוד!</h2>
+          <p id="summarySubtitle" class="text-sm font-medium text-slate-600"></p>
+        </div>
+
+        <!-- קוביות מדדים שמחות -->
+        <div class="grid grid-cols-3 gap-2.5 pt-1">
+          <div class="bg-gradient-to-br from-amber-50 to-orange-100 border border-amber-200 rounded-2xl p-3">
+            <div class="text-[11px] font-extrabold text-amber-800">נקודות</div>
+            <div id="summaryScore" class="text-xl sm:text-2xl font-black text-amber-600 mt-0.5">0</div>
+          </div>
+          <div class="bg-gradient-to-br from-rose-50 to-pink-100 border border-pink-200 rounded-2xl p-3">
+            <div class="text-[11px] font-extrabold text-pink-800">שיא רצף</div>
+            <div id="summaryBestStreak" class="text-xl sm:text-2xl font-black text-pink-600 mt-0.5">🔥 0</div>
+          </div>
+          <div class="bg-gradient-to-br from-cyan-50 to-indigo-100 border border-cyan-200 rounded-2xl p-3">
+            <div class="text-[11px] font-extrabold text-cyan-900">דרגה</div>
+            <div id="summaryRank" class="text-xs sm:text-sm font-black text-indigo-800 mt-1 leading-snug">🎉 מתחמם על החוק</div>
+          </div>
+        </div>
+
+        <!-- הודעה מעודדת וטיפ קליל -->
+        <div class="bg-gradient-to-r from-fuchsia-50 via-amber-50 to-cyan-50 border border-pink-200 rounded-2xl p-4 text-right space-y-1.5">
+          <div class="text-xs font-black text-fuchsia-900 flex items-center gap-1.5">
+            <span>🌟</span>
+            <span>הפאנץ׳ השמח להמשך:</span>
+          </div>
+          <p id="summaryTip" class="text-xs sm:text-sm font-medium text-slate-800 leading-relaxed"></p>
+        </div>
+
+        <!-- כפתור העתקת כרטיס ניקוד שמח לשליחה בוואטסאפ/צ'אט -->
+        <button
+          type="button"
+          onclick="copyCheerfulScoreCard()"
+          class="w-full rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:brightness-105 active:scale-[0.98] text-white font-black py-3.5 px-4 shadow-md transition min-h-[50px] flex items-center justify-center gap-2"
+        >
+          <span>📲</span>
+          <span>העתק כרטיס ניקוד שמח</span>
+        </button>
+
+        <!-- כפתורי משחק חוזר / לובי -->
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+          <button
+            type="button"
+            onclick="replayToImproveScore()"
+            class="flex-1 rounded-2xl bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-500 hover:brightness-105 active:scale-[0.98] text-white font-black py-3 px-4 shadow-md transition min-h-[48px]"
+          >
+            🔁 שחק שוב ושפר ניקוד
+          </button>
+          <button
+            type="button"
+            onclick="goToLobby()"
+            class="rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-800 font-black py-3 px-4 transition min-h-[48px]"
+          >
+            למשחקונים
+          </button>
+        </div>
+
+        <!-- הגדרות מורה אופציונליות מוסתרות תחת מתג קטן -->
+        <div class="pt-3 border-t border-slate-100 text-right">
+          <button
+            type="button"
+            onclick="toggleTeacherPanel()"
+            class="text-[11px] font-bold text-slate-400 hover:text-fuchsia-600 transition py-1"
+          >
+            ⚙️ הגדרות מורה אופציונליות (חיבור Google Sheets)
+          </button>
+
+          <div id="teacherPanel" class="hidden mt-2.5 bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5 text-xs">
+            <p class="text-slate-600 leading-relaxed">
+              אופציונלי בלבד: אם הגדרת כתובת Apps Script / Webhook לגיליון Sheets, אפשר לשלוח תוצאה בלחיצה. התלמידים לא צריכים לראות או למלא טופס.
+            </p>
+            <input
+              id="teacherWebhookInput"
+              type="url"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-fuchsia-500 min-h-[40px]"
+            />
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                onclick="saveTeacherWebhook()"
+                class="rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold px-3 py-2 min-h-[38px]"
+              >
+                שמור כתובת
+              </button>
+              <button
+                type="button"
+                onclick="sendScoreToTeacherWebhook()"
+                class="rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold px-3 py-2 min-h-[38px]"
+              >
+                שלח ניקוד לגיליון
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- פוטר תחתון קטן עם כפתור איפוס התקדמות -->
+  <footer class="max-w-xl w-full mx-auto px-4 pt-2 pb-6 text-center">
+    <div id="resetConfirmBar" class="hidden mb-2 bg-rose-50 border-2 border-rose-200 text-rose-900 rounded-2xl p-3 text-xs font-bold flex items-center justify-between gap-2">
+      <span>להתחיל מההתחלה ולאפס נקודות?</span>
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onclick="confirmResetProgress()"
+          class="bg-rose-500 hover:bg-rose-600 text-white px-3 py-1.5 rounded-xl font-extrabold min-h-[36px]"
+        >
+          כן, אפס
+        </button>
+        <button
+          type="button"
+          onclick="cancelResetProgress()"
+          class="bg-white border border-rose-200 text-rose-800 px-3 py-1.5 rounded-xl font-bold min-h-[36px]"
+        >
+          ביטול
+        </button>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      onclick="askResetProgress()"
+      class="text-xs font-bold text-slate-400 hover:text-rose-600 underline underline-offset-4 py-2 px-3 min-h-[36px] transition"
+    >
+      איפוס התקדמות
+    </button>
+  </footer>
+
+  <script>
+    /**
+     * מפתח שמירה מקומית ב-localStorage.
+     */
+    const STORAGE_KEY = 'civics_rule_of_law_joyful_v2';
+
+    /**
+     * דרגות שמחות וקלילות בעברית לפי סך הנקודות (מקסימום 300 נקודות).
+     */
+    const RANKS = [
+      { min: 0, label: '🎉 מתחמם על החוק', tip: 'כל תשובה היא הזדמנות לגלות איך החוק פועל בפועל – קדימה לעוד סיבוב שמח!' },
+      { min: 75, label: '😎 שומר סף מגניב', tip: 'יפה מאוד! כבר רואים שאת/ה מבחין/ה מתי כולם שווים מול החוק ומתי יש "קומבינה".' },
+      { min: 175, label: '🌟 כוכב צדק ושוויון', tip: 'מעולה! את/ה קולט/ת מהר את ההבדל בין אכיפה של חוק לבין חוק הוגן ששומר על זכויות.' },
+      { min: 250, label: '👑 אלוף שלטון החוק', tip: 'וואו! רמה גבוהה בכיף – אף אחד לא מעל החוק, וזכויות האדם מוגנות כששומרים על הכללים.' }
+    ];
+
+    /**
+     * מאגר השאלות המלא עבור 3 המשחקונים (4 שאלות בכל משחקון = 12 שאלות).
+     */
+    const GAMES_DATA = {
+      aboveLaw: {
+        id: 'aboveLaw',
+        title: 'אף אחד לא מעל החוק – מה עושים?',
+        tag: 'סיטואציה מהחיים 🚦',
+        questions: [
+          {
+            prompt: 'שחקן כדורסל מפורסם מהשכבה חונה קבוע במקום שמיועד לרכבי נכים כי "כולם מכירים אותו". מה העיקרון שנפגע?',
+            context: 'אין פטור מיוחד בגלל פופולריות או מעמד חברתי.',
+            options: [
+              {
+                text: 'החוק חל על כולם באותה מידה – אף אחד לא מעל החוק',
+                correct: true,
+                explanation: 'בול! פופולריות או מעמד לא נותנים פטור מהחוק או מכלל שנועד לשמור על הסדר והנגישות לכולם.'
+              },
+              {
+                text: 'זה בסדר, כי מפורסמים מביאים כבוד לבית הספר',
+                correct: false,
+                explanation: 'כבוד או הצלחה לא מצדיקים עקיפת חוק או פגיעה בנגישות של אחרים.'
+              },
+              {
+                text: 'מותר לחנות שם רק אם מבקשים סליחה אחרי זה',
+                correct: false,
+                explanation: 'התנצלות בדיעבד לא מבטלת את החובה לציית לחוק ולשמור על המרחב הציבורי.'
+              }
+            ]
+          },
+          {
+            prompt: 'ראש עיר מנסה לקדם חבר קרוב לתפקיד ציבורי בלי מכרז ובניגוד לנהלים. מה נכון לעשות לפי שלטון החוק?',
+            context: 'בעלי תפקידים ציבוריים פועלים בכוח החוק ולא לפי העדפות אישיות.',
+            options: [
+              {
+                text: 'לתת לו – ראש העיר נבחר בבחירות ויכול לעשות מה שירצה',
+                correct: false,
+                explanation: 'בחירות לא נותנות כוח בלתי מוגבל; גם נבחרי ציבור כפופים לחוק ולנהלים.'
+              },
+              {
+                text: 'לעצור את המינוי – רשויות השלטון כפופות לחוק ולא לשיקול דעת שרירותי',
+                correct: true,
+                explanation: 'נכון מאוד! שלטון החוק מחייב שבעלי סמכות יפעלו לפי החוק והנהלים, ולא לפי "קשרים" או גחמה אישית.'
+              },
+              {
+                text: 'להעביר את זה רק אם החבר מבטיח לעבוד קשה',
+                correct: false,
+                explanation: 'הבטחה אישית לא מחליפה כללים שוויוניים ושקופים שנועדו למנוע ניגוד עניינים.'
+              }
+            ]
+          },
+          {
+            prompt: 'במבחן כיתה כולם קיבלו הנחיה לא להציץ בטלפון, אבל תלמיד שיושב בשורה האחרונה בודק הודעות. מה המסר?',
+            context: 'כללים עובדים באמת רק כשכולם מחויבים להם, בלי הנחות מקומבות.',
+            options: [
+              {
+                text: 'שלטון החוק אומר שכלל תקף לכולם, ולא רק למי שקל לתפוס',
+                correct: true,
+                explanation: 'בדיוק! כשאנשים עוקפים כללים כי "לא רואים", האמון בכללים ובשוויון נחלש.'
+              },
+              {
+                text: 'אם המורה לא הסתכלה, זה נחשב לחוקי',
+                correct: false,
+                explanation: 'היעדר פיקוח ברגע מסוים לא הופך הפרת כלל ללגיטימית.'
+              },
+              {
+                text: 'מותר לבדוק הודעות אם זו הודעה דחופה מחבר',
+                correct: false,
+                explanation: 'חריגים לכלל צריכים להיות ברורים ושוויוניים, לא "כל אחד לעצמו".'
+              }
+            ]
+          },
+          {
+            prompt: 'שוטר עוצר נהג על מהירות מופרזת והנהג אומר: "אני משלם מסים, תן לי לעבור". מה עקרון שלטון החוק כאן?',
+            context: 'תשלום מסים הוא חובה אזרחית, לא כרטיס שמבטל חוקי תנועה.',
+            options: [
+              {
+                text: 'מי שמשלם הרבה מסים מקבל הנחה בחוקי התנועה',
+                correct: false,
+                explanation: 'החוק מחייב את כלל האזרחים באופן שווה, בלי קשר לגובה המס שהם משלמים.'
+              },
+              {
+                text: 'החוק שווה לכולם – תשלום מסים לא קונה פטור משמירה על החוק',
+                correct: true,
+                explanation: 'מעולה! חוקי התנועה נועדו לשמור על חיי אדם של כולם, ואף אחד לא קונה פטור מהם.'
+              },
+              {
+                text: 'השוטר צריך לוותר רק אם הנהג ממהר לקולנוע',
+                correct: false,
+                explanation: 'בטיחות בדרכים גוברת על נוחות או איחור לבילוי.'
+              }
+            ]
+          }
+        ]
+      },
+
+      formalSubstantive: {
+        id: 'formalSubstantive',
+        title: 'פורמלי או מהותי?',
+        tag: 'אבחנה מהירה 🎯',
+        questions: [
+          {
+            prompt: 'משטרה מקיימת מבצע אכיפה נגד רכיבה על קורקינטים חשמליים על מדרכות להולכי רגל. זה פורמלי או מהותי?',
+            context: 'שימו לב: האם מתואר קיום ואכיפה של חוק קיים, או בדיקה של תוכן החוק עצמו?',
+            options: [
+              {
+                text: 'שלטון החוק הפורמלי – אכיפה וקיום של החוק בפועל',
+                correct: true,
+                explanation: 'נכון! אכיפה של חוק קיים בידי המשטרה היא דוגמה מובהקת לשלטון החוק הפורמלי.'
+              },
+              {
+                text: 'שלטון החוק המהותי – בדיקה אם החוק שוויוני ומוסרי',
+                correct: false,
+                explanation: 'כאן הדגש הוא על עצם האכיפה בשטח של חוק קיים, ולכן זה שלטון החוק הפורמלי.'
+              }
+            ]
+          },
+          {
+            prompt: 'מבטלים חוק שמפלה קבוצת מיעוט ומונע ממנה זכות יסוד כי הוא נוגד עקרונות דמוקרטיים וזכויות אדם. זה פורמלי או מהותי?',
+            context: 'המוקד כאן הוא בתוכן החוק ובשאלה אם הוא הוגן ושומר על זכויות.',
+            options: [
+              {
+                text: 'שלטון החוק הפורמלי – כי כתוב חוק בספר החוקים',
+                correct: false,
+                explanation: 'שלטון החוק הפורמלי מסתפק בקיום חוק ובאכיפתו, גם אם החוק עצמו בעייתי.'
+              },
+              {
+                text: 'שלטון החוק המהותי – החוק צריך להיות צודק ולשמור על זכויות אדם',
+                correct: true,
+                explanation: 'מצוין! שלטון החוק המהותי בוחן שגם תוכן החוק יהיה הוגן, שוויוני ויכבד זכויות אדם.'
+              }
+            ]
+          },
+          {
+            prompt: 'במדינה מסוימת יש חוק ברור שפורסם לציבור וכל מי שמפר אותו נשפט מיד. מה חסר כדי שיהיה גם שלטון חוק מהותי?',
+            context: 'חוק יכול להיות נאכף בקפדנות ועדיין לפגוע בזכויות.',
+            options: [
+              {
+                text: 'לבדוק שהחוק עצמו הוגן, שוויוני ולא פוגע בזכויות אדם בסיסיות',
+                correct: true,
+                explanation: 'מדויק! גם חוק שנאכף ביעילות חייב לעמוד במבחן המוסר, השוויון וזכויות האדם.'
+              },
+              {
+                text: 'שלא יהיו בתי משפט כלל',
+                correct: false,
+                explanation: 'להפך – בתי משפט עצמאיים חיוניים גם לאכיפה וגם להגנה על זכויות.'
+              }
+            ]
+          },
+          {
+            prompt: 'בית משפט מבטל תקנה מנהלית כי הרשות חרגה מהסמכות שהחוק נתן לה. מה בולט כאן?',
+            context: 'הרשות פעלה מעבר למה שהחוק הרשה לה לעשות.',
+            options: [
+              {
+                text: 'הכפיפות לחוק – רשות שלטונית מוגבלת לסמכות שהחוק קבע לה',
+                correct: true,
+                explanation: 'יפה מאוד! רשויות השלטון מקבלות את כוחן מהחוק ואסור להן לחרוג ממנו.'
+              },
+              {
+                text: 'שמותר לרשות להמציא לעצמה סמכויות חדשות בשטח',
+                correct: false,
+                explanation: 'במדינה דמוקרטית סמכות של רשות חייבת להישען על חוק.'
+              }
+            ]
+          }
+        ]
+      },
+
+      mythOrCombo: {
+        id: 'mythOrCombo',
+        title: 'חוק, מיתוס או קומבינה?',
+        tag: 'טענות בזק ⚡',
+        questions: [
+          {
+            prompt: 'מיתוס או אמת: "אם רוב האנשים מסכימים למשהו, זה אוטומטית הופך את זה לחוקי ולמוסרי".',
+            context: 'הכרעת רוב חשובה בדמוקרטיה, אבל היא לא מבטלת חוקים או זכויות אדם.',
+            options: [
+              {
+                text: 'מיתוס / קומבינה – רוב לא מבטל חוקים ולא מצדיק פגיעה בזכויות',
+                correct: true,
+                explanation: 'נכון! רוב לא מעל החוק ולא יכול לרמוס זכויות יסוד של מיעוט או פרט.'
+              },
+              {
+                text: 'אמת – הרוב תמיד צודק בכל מצב',
+                correct: false,
+                explanation: 'גם רוב כפוף לחוקים ולעקרונות דמוקרטיים בסיסיים.'
+              }
+            ]
+          },
+          {
+            prompt: 'מיתוס או אמת: "חוק שאף אחד לא מכיר ולא אוכפים אותו בפועל – מרגיש כאילו הוא בכלל לא קיים".',
+            context: 'חוק צריך להיות פומבי, ברור ונאכף כדי להשפיע באמת.',
+            options: [
+              {
+                text: 'אמת – חוק שלא מפורסם ולא נאכף מחליש את שלטון החוק',
+                correct: true,
+                explanation: 'בול! חוק צריך להיות ידוע לציבור ולהיאכף באופן עקבי כדי שתהיה משמעות לשלטון החוק.'
+              },
+              {
+                text: 'מיתוס – מספיק שהחוק כתוב במגירה של משרד כלשהו',
+                correct: false,
+                explanation: 'חוק שמוסתר או לא נאכף לא יכול להנחות התנהגות או להגן על הציבור.'
+              }
+            ]
+          },
+          {
+            prompt: 'מיתוס או אמת: "חסינות או תפקיד בכיר פירושם שאפשר לעבור על החוק בלי לתת דין וחשבון".',
+            context: 'אחריות ציבורית ומשפטית היא חלק מרכזי בדמוקרטיה.',
+            options: [
+              {
+                text: 'מיתוס – אף אחד לא מעל החוק ויש מנגנוני פיקוח ובקרה',
+                correct: true,
+                explanation: 'מצוין! גם כשיש חסינות לתפקיד לצורך עבודה תקינה, היא לא רישיון לעבור על החוק.'
+              },
+              {
+                text: 'אמת – תפקיד בכיר נותן פטור מלא מהחוק',
+                correct: false,
+                explanation: 'תפקיד ציבורי מגיע עם אחריות מוגברת, לא עם פטור מהחוק.'
+              }
+            ]
+          },
+          {
+            prompt: 'מיתוס או אמת: "שלטון החוק מגן גם על אזרחים שמותחים ביקורת על הממשלה".',
+            context: 'חופש הביטוי והביקורת הציבורית הם חלק מהחיים הדמוקרטיים.',
+            options: [
+              {
+                text: 'אמת – ביקורת במסגרת החוק מוגנת וחשובה לדמוקרטיה',
+                correct: true,
+                explanation: 'נכון מאוד! שלטון החוק שומר על זכויות האזרח, כולל הזכות לבקר ולהשמיע דעה במסגרת החוק.'
+              },
+              {
+                text: 'מיתוס – אסור לבקר את השלטון בשום צורה',
+                correct: false,
+                explanation: 'ביקורת לגיטימית על השלטון היא חלק בלתי נפרד מדמוקרטיה ושלטון חוק.'
+              }
+            ]
+          }
+        ]
+      }
+    };
+
+    const POINTS_PER_QUESTION = 25;
+    const TOTAL_QUESTIONS = Object.values(GAMES_DATA).reduce((sum, g) => sum + g.questions.length, 0);
+
+    let appState = loadState();
+    let activeSession = {
+      gameId: null,
+      questionIndex: 0,
+      answeredCurrent: false
+    };
+
+    function createDefaultState() {
+      return {
+        nickname: '',
+        score: 0,
+        streak: 0,
+        bestStreak: 0,
+        answeredCorrectIds: [],
+        completedGames: [],
+        teacherWebhook: ''
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          nickname: typeof parsed.nickname === 'string' ? parsed.nickname : '',
+          score: typeof parsed.score === 'number' && parsed.score >= 0 ? parsed.score : 0,
+          streak: typeof parsed.streak === 'number' && parsed.streak >= 0 ? parsed.streak : 0,
+          bestStreak: typeof parsed.bestStreak === 'number' && parsed.bestStreak >= 0 ? parsed.bestStreak : 0,
+          answeredCorrectIds: Array.isArray(parsed.answeredCorrectIds) ? parsed.answeredCorrectIds : [],
+          completedGames: Array.isArray(parsed.completedGames) ? parsed.completedGames : [],
+          teacherWebhook: typeof parsed.teacherWebhook === 'string' ? parsed.teacherWebhook : ''
+        };
+      } catch (err) {
+        console.warn('שגיאה בטעינת נתונים מ-localStorage:', err);
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.warn('שגיאה בשמירת נתונים ל-localStorage:', err);
+      }
+    }
+
+    function getCurrentRank(score) {
+      let current = RANKS[0];
+      for (const r of RANKS) {
+        if (score >= r.min) {
+          current = r;
+        }
+      }
+      return current;
+    }
+
+    /**
+     * יוצר פרץ קונפטי חגיגי וצבעוני על המסך בעליית דרגה או בסיום משחקון.
+     */
+    function launchConfetti(count = 28) {
+      const layer = document.getElementById('confettiLayer');
+      if (!layer) return;
+      const colors = ['#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#8b5cf6', '#f43f5e'];
+
+      for (let i = 0; i < count; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        const size = 8 + Math.floor(Math.random() * 8);
+        const left = Math.random() * 100;
+        const duration = 1.4 + Math.random() * 1.4;
+        const delay = Math.random() * 0.35;
+
+        piece.style.width = `${size}px`;
+        piece.style.height = `${size * (Math.random() > 0.5 ? 1.4 : 0.8)}px`;
+        piece.style.left = `${left}vw`;
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.animationDuration = `${duration}s`;
+        piece.style.animationDelay = `${delay}s`;
+
+        layer.appendChild(piece);
+        setTimeout(() => piece.remove(), (duration + delay + 0.2) * 1000);
+      }
+    }
+
+    function renderHeaderAndLobby() {
+      const rank = getCurrentRank(appState.score);
+      const displayName = appState.nickname.trim() || 'אזרח/ית שמח/ה';
+
+      document.getElementById('playerGreeting').textContent = displayName;
+      document.getElementById('nicknameInput').value = appState.nickname;
+      document.getElementById('scoreValue').textContent = appState.score;
+      document.getElementById('streakValue').textContent = appState.streak;
+      document.getElementById('mobileRankLabel').textContent = `דרגה: ${rank.label}`;
+      document.getElementById('teacherWebhookInput').value = appState.teacherWebhook || '';
+
+      const answeredCount = appState.answeredCorrectIds.length;
+      const pct = Math.min(100, Math.round((answeredCount / TOTAL_QUESTIONS) * 100));
+      document.getElementById('progressText').textContent = `${answeredCount}/${TOTAL_QUESTIONS} שאלות נכונות`;
+      document.getElementById('progressBar').style.width = `${pct}%`;
+
+      ['aboveLaw', 'formalSubstantive', 'mythOrCombo'].forEach((gameId) => {
+        const badge = document.getElementById(`status-${gameId}`);
+        const game = GAMES_DATA[gameId];
+        const solvedInGame = game.questions.filter((_, idx) =>
+          appState.answeredCorrectIds.includes(`${gameId}_${idx}`)
+        ).length;
+
+        if (appState.completedGames.includes(gameId)) {
+          badge.className = 'inline-block mt-1.5 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+          badge.textContent = `🎊 הושלם! (${solvedInGame}/${game.questions.length} נכון)`;
+        } else if (solvedInGame > 0) {
+          badge.className = 'inline-block mt-1.5 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+          badge.textContent = `🔥 בדרך לשיא (${solvedInGame}/${game.questions.length} נכון)`;
+        } else {
+          badge.className = 'inline-block mt-1.5 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700';
+          badge.textContent = 'מוכן למשחק! ✨';
+        }
+      });
+
+      const summaryBtnWrapper = document.getElementById('openSummaryWrapper');
+      if (appState.score > 0 || appState.completedGames.length > 0) {
+        summaryBtnWrapper.classList.remove('hidden');
+      } else {
+        summaryBtnWrapper.classList.add('hidden');
+      }
+    }
+
+    function saveNickname() {
+      const input = document.getElementById('nicknameInput');
+      appState.nickname = input.value.trim();
+      saveState();
+      renderHeaderAndLobby();
+      launchConfetti(14);
+      showToast(
+        appState.nickname
+          ? `ישש! איזה כיף שבאת, ${appState.nickname}! ✨`
+          : 'נשמר כמצב שמח ללא שם – קדימה לשחק!'
+      );
+    }
+
+    function toggleCheatSheet() {
+      const box = document.getElementById('cheatSheetBox');
+      const btn = document.getElementById('cheatToggleBtn');
+      const isHidden = box.classList.contains('hidden');
+      if (isHidden) {
+        box.classList.remove('hidden');
+        btn.textContent = 'הסתר טיפים';
+      } else {
+        box.classList.add('hidden');
+        btn.textContent = 'הצג טיפים קלילים';
+      }
+    }
+
+    function switchView(viewName) {
+      document.getElementById('lobbyView').classList.add('hidden');
+      document.getElementById('gameView').classList.add('hidden');
+      document.getElementById('summaryView').classList.add('hidden');
+
+      if (viewName === 'lobby') {
+        document.getElementById('lobbyView').classList.remove('hidden');
+        renderHeaderAndLobby();
+      } else if (viewName === 'game') {
+        document.getElementById('gameView').classList.remove('hidden');
+      } else if (viewName === 'summary') {
+        document.getElementById('summaryView').classList.remove('hidden');
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goToLobby() {
+      switchView('lobby');
+    }
+
+    function startGame(gameId) {
+      if (!GAMES_DATA[gameId]) return;
+      activeSession = {
+        gameId,
+        questionIndex: 0,
+        answeredCurrent: false
+      };
+      switchView('game');
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const game = GAMES_DATA[activeSession.gameId];
+      const qIndex = activeSession.questionIndex;
+      const question = game.questions[qIndex];
+
+      activeSession.answeredCurrent = false;
+
+      document.getElementById('gameBadgeLabel').textContent = `${game.title} • שאלה ${qIndex + 1}/${game.questions.length}`;
+      document.getElementById('questionTag').textContent = game.tag;
+      document.getElementById('questionPrompt').textContent = question.prompt;
+      document.getElementById('questionContext').textContent = question.context;
+
+      document.getElementById('feedbackBox').classList.add('hidden');
+
+      const optionsContainer = document.getElementById('optionsContainer');
+      optionsContainer.innerHTML = '';
+
+      question.options.forEach((opt, optIdx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'w-full text-right rounded-2xl border-2 border-pink-200/90 bg-white hover:bg-gradient-to-r hover:from-pink-50 hover:to-amber-50 hover:border-pink-400 active:scale-[0.98] p-4 text-sm sm:text-base font-extrabold text-slate-800 transition min-h-[56px] flex items-center justify-between gap-3 shadow-sm';
+        btn.innerHTML = `
+          <span>${opt.text}</span>
+          <span class="text-pink-300 font-black shrink-0 text-lg">✦</span>
+        `;
+        btn.onclick = () => handleAnswerSelection(optIdx);
+        optionsContainer.appendChild(btn);
+      });
+    }
+
+    function handleAnswerSelection(selectedIdx) {
+      if (activeSession.answeredCurrent) return;
+      activeSession.answeredCurrent = true;
+
+      const game = GAMES_DATA[activeSession.gameId];
+      const qIndex = activeSession.questionIndex;
+      const question = game.questions[qIndex];
+      const chosenOption = question.options[selectedIdx];
+      const questionUid = `${activeSession.gameId}_${qIndex}`;
+      const prevRankLabel = getCurrentRank(appState.score).label;
+
+      const optionButtons = Array.from(document.getElementById('optionsContainer').children);
+      optionButtons.forEach((b, idx) => {
+        b.disabled = true;
+        b.classList.remove('hover:bg-gradient-to-r', 'hover:from-pink-50', 'hover:to-amber-50', 'hover:border-pink-400', 'active:scale-[0.98]');
+        const indicator = b.querySelector('span:last-child');
+
+        if (question.options[idx].correct) {
+          b.className =
+            'w-full text-right rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-4 text-sm sm:text-base font-black text-emerald-950 transition min-h-[56px] flex items-center justify-between gap-3 shadow-sm';
+          if (indicator) indicator.textContent = '🎉';
+        } else if (idx === selectedIdx && !chosenOption.correct) {
+          b.className =
+            'w-full text-right rounded-2xl border-2 border-rose-400 bg-rose-50 p-4 text-sm sm:text-base font-extrabold text-rose-950 transition min-h-[56px] flex items-center justify-between gap-3';
+          if (indicator) indicator.textContent = '💫';
+        } else {
+          b.classList.add('opacity-55');
+        }
+      });
+
+      let earnedNow = 0;
+      if (chosenOption.correct) {
+        appState.streak += 1;
+        if (appState.streak > appState.bestStreak) {
+          appState.bestStreak = appState.streak;
+        }
+        if (!appState.answeredCorrectIds.includes(questionUid)) {
+          appState.answeredCorrectIds.push(questionUid);
+          appState.score += POINTS_PER_QUESTION;
+          earnedNow = POINTS_PER_QUESTION;
+        }
+      } else {
+        appState.streak = 0;
+      }
+
+      saveState();
+      renderHeaderAndLobby();
+
+      const newRank = getCurrentRank(appState.score);
+      if (chosenOption.correct && newRank.label !== prevRankLabel) {
+        launchConfetti(32);
+        showToast(`🎊 עלית לדרגה חדשה: ${newRank.label}!`);
+      }
+
+      const feedbackBox = document.getElementById('feedbackBox');
+      const feedbackIcon = document.getElementById('feedbackIcon');
+      const feedbackTitle = document.getElementById('feedbackTitle');
+      const feedbackExplanation = document.getElementById('feedbackExplanation');
+      const nextBtn = document.getElementById('nextQuestionBtn');
+
+      feedbackBox.classList.remove('hidden');
+
+      if (chosenOption.correct) {
+        feedbackBox.className = 'rounded-2xl p-4 border-2 border-emerald-300 bg-gradient-to-r from-emerald-50 to-teal-50 animate-pop space-y-3';
+        feedbackIcon.textContent = '🥳';
+        feedbackTitle.className = 'font-black text-base text-emerald-900';
+        feedbackTitle.textContent =
+          earnedNow > 0
+            ? `ישש! +${earnedNow} נקודות (רצף 🔥 ${appState.streak})`
+            : `אלוף/ה! תשובה מעולה (רצף 🔥 ${appState.streak})`;
+        feedbackExplanation.className = 'text-sm font-medium leading-relaxed text-emerald-950';
+      } else {
+        feedbackBox.className = 'rounded-2xl p-4 border-2 border-amber-300 bg-gradient-to-r from-amber-50 to-pink-50 animate-pop space-y-3';
+        feedbackIcon.textContent = '🌈';
+        feedbackTitle.className = 'font-black text-base text-amber-900';
+        feedbackTitle.textContent = 'כמעט! הנה רמז שמח להמשך:';
+        feedbackExplanation.className = 'text-sm font-medium leading-relaxed text-slate-800';
+      }
+
+      feedbackExplanation.textContent = chosenOption.explanation;
+
+      const isLastQuestion = qIndex === game.questions.length - 1;
+      nextBtn.textContent = isLastQuestion ? 'חגיגת סיום המשחקון! 🎊' : 'לשאלה הבאה ←';
+    }
+
+    function handleNextStep() {
+      const game = GAMES_DATA[activeSession.gameId];
+      if (activeSession.questionIndex < game.questions.length - 1) {
+        activeSession.questionIndex += 1;
+        renderQuestion();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        if (!appState.completedGames.includes(activeSession.gameId)) {
+          appState.completedGames.push(activeSession.gameId);
+          saveState();
+          renderHeaderAndLobby();
+        }
+        launchConfetti(36);
+        showSummaryView();
+      }
+    }
+
+    function showSummaryView() {
+      const rank = getCurrentRank(appState.score);
+      const namePart = appState.nickname.trim() ? `, ${appState.nickname.trim()}` : '';
+
+      document.getElementById('summaryTitle').textContent = `איזה כיף${namePart}! 🎉`;
+      document.getElementById('summarySubtitle').textContent =
+        `השלמת ${appState.completedGames.length} מתוך 3 משחקונים בשלטון החוק!`;
+      document.getElementById('summaryScore').textContent = `${appState.score}`;
+      document.getElementById('summaryBestStreak').textContent = `🔥 ${appState.bestStreak}`;
+      document.getElementById('summaryRank').textContent = rank.label;
+      document.getElementById('summaryTip').textContent = rank.tip;
+
+      if (appState.score >= 225) {
+        document.getElementById('summaryEmoji').textContent = '👑';
+      } else if (appState.score >= 100) {
+        document.getElementById('summaryEmoji').textContent = '🥳';
+      } else {
+        document.getElementById('summaryEmoji').textContent = '🎉';
+      }
+
+      switchView('summary');
+    }
+
+    /**
+     * מעתיק כרטיס ניקוד שמח וקליל לשליחה מהירה בוואטסאפ או בצ'אט.
+     */
+    function copyCheerfulScoreCard() {
+      const rank = getCurrentRank(appState.score);
+      const nameText = appState.nickname.trim() || 'תלמיד/ה שמח/ה';
+      const cardText =
+        `🎉 כרטיס ניקוד – שלטון החוק (${nameText})\n` +
+        `✨ נקודות: ${appState.score}\n` +
+        `🔥 שיא רצף: ${appState.bestStreak}\n` +
+        `🏅 דרגה: ${rank.label}\n` +
+        `📚 משחקונים שהושלמו: ${appState.completedGames.length}/3`;
+
+      let copied = false;
+      try {
+        const tempArea = document.createElement('textarea');
+        tempArea.value = cardText;
+        tempArea.setAttribute('readonly', '');
+        tempArea.style.position = 'fixed';
+        tempArea.style.opacity = '0';
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(tempArea);
+      } catch (err) {
+        copied = false;
+      }
+
+      if (copied) {
+        launchConfetti(16);
+        showToast('📲 כרטיס הניקוד השמח הועתק! אפשר להדביק אותו בכיף בוואטסאפ.');
+      } else {
+        showToast('לא הצלחתי להעתיק אוטומטית – אפשר להעתיק ידנית מתוך הכרטיס.');
+      }
+    }
+
+    function toggleTeacherPanel() {
+      document.getElementById('teacherPanel').classList.toggle('hidden');
+    }
+
+    function saveTeacherWebhook() {
+      const input = document.getElementById('teacherWebhookInput');
+      appState.teacherWebhook = input.value.trim();
+      saveState();
+      showToast('כתובת המורה נשמרה במכשיר זה.');
+    }
+
+    async function sendScoreToTeacherWebhook() {
+      const url = (document.getElementById('teacherWebhookInput').value || appState.teacherWebhook || '').trim();
+      if (!url) {
+        showToast('קודם מזינים כתובת Webhook / Apps Script של המורה.');
+        return;
+      }
+      appState.teacherWebhook = url;
+      saveState();
+
+      const rank = getCurrentRank(appState.score);
+      const payload = {
+        nickname: appState.nickname.trim() || 'אנונימי',
+        score: appState.score,
+        bestStreak: appState.bestStreak,
+        rank: rank.label,
+        completedGames: appState.completedGames.length,
+        timestamp: new Date().toISOString()
+      };
+
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        launchConfetti(14);
+        showToast('🚀 הניקוד נשלח ליעד של המורה!');
+      } catch (err) {
+        showToast('לא הצלחנו לשלוח כרגע – אפשר תמיד להעתיק את כרטיס הניקוד השמח.');
+      }
+    }
+
+    function replayToImproveScore() {
+      const targetGame = activeSession.gameId || 'aboveLaw';
+      startGame(targetGame);
+    }
+
+    function askResetProgress() {
+      document.getElementById('resetConfirmBar').classList.remove('hidden');
+    }
+
+    function cancelResetProgress() {
+      document.getElementById('resetConfirmBar').classList.add('hidden');
+    }
+
+    function confirmResetProgress() {
+      const keepName = appState.nickname;
+      const keepWebhook = appState.teacherWebhook;
+      appState = createDefaultState();
+      appState.nickname = keepName;
+      appState.teacherWebhook = keepWebhook;
+      saveState();
+      cancelResetProgress();
+      switchView('lobby');
+      showToast('🌈 התחלנו דף חדש ושמח! כל הנקודות אופסו.');
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastMessage');
+      const text = document.getElementById('toastText');
+      text.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function hideToast() {
+      document.getElementById('toastMessage').classList.add('hidden');
+    }
+
+    // אתחול האתר בעת טעינת העמוד
+    renderHeaderAndLobby();
+  </script>
+</body>
+</html>
